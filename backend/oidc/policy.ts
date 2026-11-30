@@ -5,6 +5,7 @@ import { getOAuthProviderApi, type OAuthOptions, type OAuthRefreshToken, type Sc
 import { parseAccessTokenAuthorization } from '@better-auth/core/oauth2';
 import { resolveSigningKey, type JwtOptions } from 'better-auth/plugins/jwt';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { issueMachineToken } from './machine';
 
 export const TOKEN_SECONDS = 900;
 export const FAMILY_SECONDS = 7 * 24 * 60 * 60;
@@ -87,8 +88,12 @@ export function tokenPolicy(db: Database.Database, options: OAuthOptions<Scope[]
         ctx.context.adapter = adapter;
         if (ctx.path === '/oauth2/token') {
           const grant = ctx.body?.grant_type;
+          if(grant==='client_credentials')return issueMachineToken(ctx,db,options);
           if (grant !== 'authorization_code' && grant !== 'refresh_token') invalid('unsupported_grant_type');
-          await getOAuthProviderApi(ctx, options, grant).authenticateClient();
+          // Native code exchange authenticates assertions itself. Consuming a
+          // single-use assertion here as well would reject every valid exchange.
+          // Refresh is fully handled below and authenticates exactly once there.
+          if(grant==='authorization_code'&&ctx.body.client_assertion===undefined)await getOAuthProviderApi(ctx, options, grant).authenticateClient();
           if (grant === 'authorization_code') {
             if (typeof ctx.body.code_verifier !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(ctx.body.code_verifier)) invalid('invalid_request');
             if (typeof ctx.body.code === 'string') {
@@ -124,9 +129,12 @@ export function tokenPolicy(db: Database.Database, options: OAuthOptions<Scope[]
           const provider = getOAuthProviderApi(ctx, options);
           const { clientId } = await provider.authenticateClient();
           if (typeof ctx.body?.token !== 'string') invalid('invalid_request');
-          const key = await provider.hashToken(ctx.body.token, 'refresh_token');
-          const row = db.prepare('SELECT id, clientId, authorizationCodeId FROM oauthRefreshToken WHERE token = ?').get(key) as { id: string; clientId: string; authorizationCodeId?: string } | undefined;
-          if (row?.clientId === clientId) { revokeFamily(db, row); return ctx.json({}); }
+          for(const [table,type] of [['oauthRefreshToken','refresh_token'],['oauthAccessToken','access_token']] as const){
+            const key=await provider.hashToken(ctx.body.token,type);
+            const row=db.prepare(`SELECT id,clientId,authorizationCodeId FROM ${table} WHERE token = ?`).get(key) as {id:string;clientId:string;authorizationCodeId?:string}|undefined;
+            if(row?.clientId===clientId&&row.authorizationCodeId)revokeFamily(db,row);
+          }
+          return ctx.json({});
         }
         return { context: { context: { adapter } } };
       }),

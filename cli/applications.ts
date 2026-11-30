@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { CliError,refresh,storage,writePrivate } from './auth';
+import { machineProfile, machineIat } from './machine';
 export async function command(store:ReturnType<typeof storage>,operation:string,flags:Map<string,string[]>,args:string[]){
   let credential=store.read();if(!credential)throw new CliError('Run login first.',3);
   if(credential.expires_at*1000<=Date.now())credential=await refresh(store,credential);
@@ -18,11 +19,12 @@ export async function command(store:ReturnType<typeof storage>,operation:string,
   }
   if(operation==='create'){
     const name=flags.get('name')?.[0],redirectUris=flags.get('redirect')??[];
-    if(!name||!redirectUris.length)throw new CliError('create requires --name and one or more --redirect values.',2);
+    const machine=flags.has('machine')?machineProfile(flags):undefined;
+    if(!name||(!redirectUris.length&&(!machine||machine.oidc)))throw new CliError('create requires --name and redirects for OIDC clients.',2);
     const requestId=flags.get('request-id')?.[0]??randomUUID();
-    const body={name,redirectUris,requestId};
+    const body={name,redirectUris,requestId,...(machine?{machine}:{})};
     console.log(JSON.stringify({registration_request_id:requestId}));
-    const iat=await api('/api/management/iat','POST',{});
+    const iat=machine?await machineIat(api,body):await api('/api/management/iat','POST',{});
     const response=await fetch(credential.origin+'/api/applications',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+iat.initial_access_token,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
     const value=await response.json();if(!response.ok)throw new CliError(value.error??'Registration failed. Retry the same request ID.',response.status===429?5:2);
     if(value.clientSecret){

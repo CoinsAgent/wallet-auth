@@ -14,7 +14,7 @@ import { z } from 'zod';
 import type { Config } from '../infrastructure/config';
 import { createQrAuth } from './qr';
 import { applicationSchema, ApplicationError, assertCompatibleApplications, createManagedApplications } from '../applications';
-import { deviceStoragePlugin, createDeviceAuthorization, assertDeviceStorage, registrationProvider, createProtocol, managementProvider, createManagement, invalidateClientAuthorization } from '../oidc';
+import { createMachineManagement, assertMachineStorage, deviceStoragePlugin, createDeviceAuthorization, assertDeviceStorage, registrationProvider, createProtocol, managementProvider, createManagement, invalidateClientAuthorization } from '../oidc';
 import { assertCompatibleIdentity, attachIdentityFence, canonicalAddress } from './identity';
 
 export const CHALLENGE_MS = 5 * 60 * 1000;
@@ -75,7 +75,7 @@ export async function createWalletGate(config: Config, connection?: Database.Dat
   try { db = connection ?? new Database(config.databasePath, { fileMustExist: true }); }
   catch { throw new Error('WalletGate database is missing. Run scripts/init-database.ts --database /absolute/path/to/empty.sqlite before starting the server.'); }
   let generationCurrent: () => boolean;
-  try { generationCurrent = attachIdentityFence(db); assertCompatibleApplications(db); assertCompatibleIdentity(db); assertDeviceStorage(db); } catch (error) { db.close(); throw error; }
+  try { generationCurrent = attachIdentityFence(db); assertCompatibleApplications(db); assertCompatibleIdentity(db); assertDeviceStorage(db); assertMachineStorage(db); } catch (error) { db.close(); throw error; }
   const proofContext = new AsyncLocalStorage<{ message: string; verifiedAddress?: string }>();
   const queueKey = config.databasePath === ':memory:' ? randomUUID() : resolve(config.databasePath);
   const queue = databaseQueues.get(queueKey) ?? { readers: 0, writer: false, readersWaiting: [], writersWaiting: [], references: 0 };
@@ -86,6 +86,7 @@ export async function createWalletGate(config: Config, connection?: Database.Dat
   const attemptCookie = secure ? '__Host-walletgate-attempt' : 'walletgate-attempt';
   const cookie = (token: string, age: number) => `${attemptCookie}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? '; Secure' : ''}`;
   const unauthorised = () => new APIError('UNAUTHORIZED', { message: 'Sign-in attempt is invalid or expired. Start again.' });
+  const registrationPlugins=registrationProvider(db);
   const authOptions = {
     appName: 'WalletGate', baseURL: config.origin, secret: config.secret, database: db,
     trustedOrigins: [config.origin],
@@ -98,7 +99,7 @@ export async function createWalletGate(config: Config, connection?: Database.Dat
       },
     },
     advanced: { useSecureCookies: secure, defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure } },
-    plugins: [applicationSchema, deviceStoragePlugin, ...registrationProvider(db), siwe({
+    plugins: [applicationSchema, deviceStoragePlugin, ...registrationPlugins, siwe({
       domain: new URL(config.origin).host, anonymous: true,
       getNonce: async () => randomBytes(24).toString('hex'),
       verifyMessage: async ({ message, signature, address }) => {
@@ -178,7 +179,10 @@ export async function createWalletGate(config: Config, connection?: Database.Dat
       return current?{id:current.session.id,address:current.user.id}:null;
     }, context:async()=>({context:await managementAuth.$context,setHeader:()=>{},json:async(body:unknown)=>body} as unknown as import('@better-auth/core').GenericEndpointContext),
   });
-  const applications = createManagedApplications({ db, authenticate:management.authenticate,
+  const machine=createMachineManagement({db,origin:config.origin,authenticateCli:management.authenticate,options:registrationPlugins[1].options,identity:async headers=>{
+    if(!await session(headers))return null;const current=await auth.api.getSession({headers});return current?{id:current.session.id,address:current.user.id}:null;
+  },context:async()=>({context:await auth.$context,returnHeaders:true,setHeader:()=>{},json:async(body:unknown)=>body} as unknown as import('@better-auth/core').GenericEndpointContext)});
+  const applications = createManagedApplications({ db, authenticate:management.authenticate,authenticateMachine:machine.authenticate,
     register: (headers,body)=>{
       const safe=new Headers({'content-type':'application/json'});safe.set('authorization',headers.get('authorization')??'');
       return auth.handler(new Request(config.origin+'/api/auth/oauth2/register',{method:'POST',headers:safe,body:JSON.stringify(body)}));
@@ -249,6 +253,8 @@ export async function createWalletGate(config: Config, connection?: Database.Dat
     try {
       const deviceResponse = await device(request);
       if(deviceResponse)return deviceResponse;
+      const machineResponse=await machine.handle(request);
+      if(machineResponse)return machineResponse;
       const managementResponse = await management.handle(request);
       if (managementResponse) return managementResponse;
       const applicationResponse = await applications(request);
