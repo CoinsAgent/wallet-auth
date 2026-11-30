@@ -4,6 +4,8 @@ import { deviceTokenPolicy } from './device';
 import { jwt } from 'better-auth/plugins';
 import { CLI_CLIENT, MANAGEMENT_RESOURCE, MANAGEMENT_SCOPES, managementTokenPolicy, getGrant, grantActive, hashManagement } from './management';
 import { tokenPolicy, TOKEN_SECONDS, FAMILY_SECONDS } from './policy';
+import { MACHINE_SCOPES } from './machine';
+export { createMachineManagement, issueMachineToken, approvedMachineRegistration, completeMachineRegistration, machineSchema, machineTables, assertMachineStorage, MACHINE_SCOPES, MACHINE_RESOURCE } from './machine';
 export { createProtocol } from './protocol';
 
 export function registrationProvider(db: Database.Database) {
@@ -15,9 +17,10 @@ export function registrationProvider(db: Database.Database) {
       const grant=row?getGrant(db,row.grantId):undefined;
       return row && !row.consumed && row.expiresAt>Date.now() && grantActive(grant) && grant.registration ? {referenceId:grant.owner}:false;
     },
-    scopes: ['openid', 'offline_access'], grantTypes: ['authorization_code', 'refresh_token'],
+    scopes: ['openid', 'offline_access', ...MACHINE_SCOPES], grantTypes: ['authorization_code', 'refresh_token', 'client_credentials'],
     clientRegistrationDefaultScopes: ['openid'], clientRegistrationAllowedScopes: ['openid'],
     accessTokenExpiresIn: TOKEN_SECONDS, idTokenExpiresIn: TOKEN_SECONDS,
+    m2mAccessTokenExpiresIn: TOKEN_SECONDS,
     refreshTokenExpiresIn: FAMILY_SECONDS, codeExpiresIn: 60, refreshTokenReuseInterval: 0,
     advertisedMetadata: { claims_supported: ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'at_hash', 'acr'] },
     clientPrivileges: () => false,

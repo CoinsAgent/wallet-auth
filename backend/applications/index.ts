@@ -1,4 +1,4 @@
-export { applicationSchema, ApplicationError } from './registration';
+export { applicationSchema, ApplicationError, validateRegistration } from './registration';
 export type { RegistrationInput } from './registration';
 export { applicationDataTables, clearApplicationData } from './reset';
 export { assertCompatibleApplications, clientCapTrigger } from './ownership';

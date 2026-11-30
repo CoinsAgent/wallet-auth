@@ -1,5 +1,9 @@
 # Verification evidence — US-004-01
 
+## Recovered human merge acceptance — 2026-11-29
+
+Confirmed through GitHub PR/API records: CoinsAgent merged https://github.com/CoinsAgent/wallet-auth/pull/14 at 2026-11-28T03:13:01Z (2026-11-28 Asia/Shanghai), merge commit `7da33436e55f6406c015c1ed97d0808d914dc646`. Reviewed head `7f9ec67448a1aa8c8911226ca77df871bf9c8565` completed both required jobs, “Harness and product verification” and “PR path scope”, successfully in https://github.com/CoinsAgent/wallet-auth/actions/runs/46101503883. This observed human merge constitutes acceptance under PROCESS. Earlier pending-acceptance notes below are historical. Recovered locally before US-005 WIP evaluation; preserve on `codex/accept-us-004-01` and carry into the next approved story PR without an acceptance-only PR or redundant post-merge CI.
+
 Status: PASS
 
 ## Context and provenance

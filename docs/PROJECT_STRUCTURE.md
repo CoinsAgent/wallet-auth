@@ -4,6 +4,10 @@
 
 # Project structure and code placement
 
+## US-005 application self-management placement
+
+`backend/oidc/machine.ts` owns owner-approved machine scope policy, registration approval/IAT binding and supported native Client Credentials issuance/validation. Existing applications registration/common CRUD retain client behavior and ownership. `frontend/authorization/machine.tsx` owns registration consent and later permission controls; existing pages/bootstrap compose it with SIWE sign-in. `cli/machine.ts` extends the existing Linux registration command. Fresh schema/reset composition remains in bootstrap/scripts; no migration, new domain directory, empty scaffold or dependency-direction exception is introduced. Exact delivery/test/config/docs/artifact paths are declared in `work/US-005/scope.json` before edits.
+
 ## US-001-07 native client ownership placement
 
 `backend/applications/ownership.ts` owns the user-based client cap definition and read-only storage compatibility check, exported through `applications/index.ts`. The fixed fresh schema in bootstrap consumes that cap definition; wallet-auth composition calls the public compatibility check before enabling normal database operation. Applications retains registration/query/limit behavior, and oidc configures supported native provider ownership. No domain imports bootstrap, no new runtime area or dependency exception is introduced, and no existing database is upgraded. Exact delivery paths are declared in `work/US-001-07/scope.json`.
