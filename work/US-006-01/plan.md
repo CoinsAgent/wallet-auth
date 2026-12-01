@@ -55,3 +55,5 @@ Path refinement: `cli/applications.ts` reuses the existing public application pr
 Path refinement: the MIT notice for the CLI artifact belongs at `docs/AGENT_CLI_LICENSE.md`. The executable ownership checker rejects a non-source file under `cli/`. The complete branch diff removes the intermediate placement.
 
 Path refinement: `tests/app/agent-cli.test.ts` can run its existing recovery and concurrency cases against the installed package using the same executable override as the distribution integration suite.
+
+Path refinement: add `skills/agent-auth/LICENSE` in the independent repository so the standalone skill archive and compatible installers carry the MIT notice with the skill.
