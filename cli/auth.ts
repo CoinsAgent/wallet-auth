@@ -1,5 +1,5 @@
-import { constants, lstatSync, mkdirSync, readFileSync, openSync, writeFileSync, closeSync, renameSync, unlinkSync } from 'node:fs';
-import { dirname, isAbsolute, resolve, join, relative } from 'node:path';
+import { constants, lstatSync, fstatSync, linkSync, mkdirSync, rmSync, readFileSync, openSync, writeFileSync, closeSync, renameSync, unlinkSync } from 'node:fs';
+import { dirname, isAbsolute, resolve, join, relative, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
@@ -11,7 +11,7 @@ const repository=resolve(fileURLToPath(new URL('../',import.meta.url)));
 export function safeDirectory(path:string){
   if(!isAbsolute(path))throw new CliError('Credential storage requires an absolute path.',2);
   const relativePath=relative(repository,path);
-  if(relativePath==='' || !relativePath.startsWith('..'))throw new CliError('Store credentials outside the repository.',2);
+  if(relativePath!== '..' && !relativePath.startsWith('..'+sep))throw new CliError('Store credentials outside the repository.',2);
   mkdirSync(path,{recursive:true,mode:0o700});
   for(let current=path;;current=dirname(current)){
     if(lstatSync(current).isSymbolicLink())throw new CliError('Credential paths cannot contain symlinks.',2);
@@ -20,13 +20,18 @@ export function safeDirectory(path:string){
   const info=lstatSync(path);
   if(!info.isDirectory() || info.uid!==process.getuid?.() || (info.mode&0o077)!==0)throw new CliError('Credential directory must be owned by you with permissions 0700.',2);
 }
-export function writePrivate(path:string,value:unknown){
+export function writePrivate(path:string,value:unknown, replace = true){
   safeDirectory(dirname(path));
   try {const info=lstatSync(path);if(!info.isFile()||info.isSymbolicLink()||info.uid!==process.getuid?.()||(info.mode&0o077)!==0)throw new CliError('Unsafe credential file permissions.',2);}catch(e){if(!(e instanceof Error && 'code' in e && e.code==='ENOENT'))throw e;}
   const temporary=path+'.'+randomBytes(12).toString('hex');
   const fd=openSync(temporary,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
-  try{writeFileSync(fd,JSON.stringify(value)+'\n');}finally{closeSync(fd);}
-  renameSync(temporary,path);
+  try {
+    try { writeFileSync(fd, JSON.stringify(value)+'\n'); } finally { closeSync(fd); }
+    if (replace) renameSync(temporary, path);
+    else linkSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 export function storage(directory=join(process.env.XDG_STATE_HOME??join(homedir(),'.local/state'),'walletgate'),profile='default'){
   if(!/^[A-Za-z0-9_-]{1,64}$/.test(profile))throw new CliError('Invalid profile name.',2);
@@ -87,4 +92,23 @@ export async function logout(store:ReturnType<typeof storage>){
   try{const response=await form(credential.origin,'revoke',{token:credential.refresh_token,token_type_hint:'refresh_token'});if(!response.ok)throw new Error();}
   catch{throw new CliError('Revocation incomplete. Credentials retained for retry; use the browser authorizations page to revoke this installation.',4);}
   store.clear();return {logged_out:true};
+}
+
+export function readPrivate(path: string): unknown | null {
+  safeDirectory(dirname(path));
+  let fd: number;
+  try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new CliError('Protected state could not be opened safely.', 3);
+  }
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0 || info.size > 128 * 1024)
+      throw new CliError('Unsafe protected state file.', 3);
+    return JSON.parse(readFileSync(fd, 'utf8'));
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw new CliError('Invalid protected state.', 3);
+  } finally { closeSync(fd); }
 }

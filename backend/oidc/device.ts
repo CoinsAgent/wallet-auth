@@ -4,7 +4,7 @@ import type { BetterAuthPlugin } from '@better-auth/core';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { DEVICE_CODE_GRANT_TYPE, getOAuthProviderApi, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
 import { z } from 'zod';
-import { CLI_CLIENT, MANAGEMENT_RESOURCE, MANAGEMENT_SCOPES, MANAGEMENT_MAX, getGrant, grantActive } from './management';
+import { CLI_CLIENT, MANAGEMENT_RESOURCE, MANAGEMENT_SCOPES, MANAGEMENT_MAX, getGrant, getDelegatedGrant, grantActive } from './management';
 import { protocolAdapter } from './policy';
 
 export const deviceDataTables = ['managementDeviceGuess','managementDevice','deviceCode'] as const;
@@ -119,7 +119,7 @@ export function createDeviceAuthorization(deps:{db:Database.Database;origin:stri
     if(!row||!pending){db.prepare('UPDATE managementDeviceGuess SET attempts = attempts + 1 WHERE sessionId = ?').run(identity.id);return json({error:'Invalid or unavailable user code.'},400);}
     if(new Date(row.expiresAt).getTime()<=now||row.status!=='pending')return json({error:'Device authorization expired or already completed. Start login again.'},410);
     if(row.userId&&row.userId!==identity.address || pending.owner&&pending.owner!==identity.address)return json({error:'This request belongs to another wallet. Start login again.'},403);
-    const replacement=pending.replacement?getGrant(db,pending.replacement):undefined;
+    const replacement=pending.replacement?getDelegatedGrant(db,pending.replacement):undefined;
     if(pending.replacement&&(!replacement||replacement.owner!==identity.address))return json({error:'Authorization wallet does not match.'},403);
     if(body.action==='release'){
       if(pending.reviewedSession!==identity.id||pending.owner!==identity.address)return json({error:'Review the request again before switching wallets.'},409);

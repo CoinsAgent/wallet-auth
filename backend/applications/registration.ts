@@ -23,7 +23,7 @@ export const applicationSchema = {
   },
 } satisfies BetterAuthPlugin;
 export class ApplicationError extends Error {
-  constructor(public status: number, message: string, public field?: string, public retryAfter?: number) { super(message); }
+  constructor(public status: number, message: string, public field?: string, public retryAfter?: number, public code?: string) { super(message); }
 }
 function redirectValid(value: string) {
   if (/[\s\\*#]/u.test(value)) return false;
