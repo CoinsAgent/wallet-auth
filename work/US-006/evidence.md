@@ -51,4 +51,6 @@ The supported profile is explicitly enabled for fresh development/test storage. 
 
 On 2026-12-01 (Asia/Shanghai), the human stated “approve US-006 for PR and CI” for the finished local result. The connected GitHub account verified the approver as `CoinsAgent`. The approved review record was at `032c9ab`, with product code tested at `3de2289a296594e0ecbc6df6df3353501efae489`.
 
-Business acceptance remains pending required checks and confirmed human merge.
+GitHub Actions [run 46547416392](https://github.com/CoinsAgent/wallet-auth/actions/runs/46547416392) reported success for both required jobs, Harness and product verification and PR path scope, on PR head `6c7a6df79fa6519fe2d5249dfda3628283710b20`.
+
+GitHub confirmed that `CoinsAgent` (account type `User`) merged [PR #18](https://github.com/CoinsAgent/wallet-auth/pull/18) into `main` at 2026-12-01 03:08:58 UTC (11:08:58 Asia/Shanghai). Merge commit `e85493893d67c06393591de01294f92434526e25` is present on `main`. Acceptance was recovered locally from the GitHub PR API and workflow job results for carry-forward in the next approved PR.
