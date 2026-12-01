@@ -14,6 +14,13 @@ Status: PARTIAL
 
 - On 2026-12-01 (Asia/Shanghai), the user approved local candidate `3f78377` and authorized initializing the GitHub default branch and running the release rehearsal with publication disabled. The exact local commit and all candidate checksums were reverified after approval.
 - The local GitHub CLI had no active login. GitHub rejected the SSH agent's available key. A temporary GitHub CLI device sign-in was started for `CoinsAgent`. Authentication is required to seed the exact commit and dispatch Actions.
+- The user completed GitHub CLI sign-in as `CoinsAgent`. Authenticated access confirmed push permission to the empty repository. A creation-only Git lease seeded `refs/heads/main` at `3f78377f48218bcdce16c91f098b0df607198661`, and a fresh remote ref lookup matched the exact approved SHA.
+- [GitHub preparation run 46621842483](https://github.com/CoinsAgent/agent-auth/actions/runs/46621842483) succeeded at the approved SHA. The `publish` job was skipped. Downloaded candidate SHA-256 manifest `5490df599e4c7d762655acf8939c85ef757265dd46ac8bf0a8b458fd35a6c5f9` passed `sha256sum -c SHA256SUMS` and `release.mjs verify` against the exact source in a disposable tagged clone.
+- Hosted CLI tarball, compatibility data, SBOM and release notes are byte-identical to the local candidate. The two skill archives extract to identical canonical files. The unused USTAR device-number fields differ between the local and hosted tar tools, which changes the archive header checksums and compressed bytes. The hosted skill archive SHA-256 is `8bbe06191dfc74a405e5002dfa343eb33a524116043b33f6aae653a1c885954a`. The rehearsal selects the hosted preparation run and its exact digest.
+- `gh attestation verify` exited 0 for each of the seven downloaded assets with the approved source SHA and `.github/workflows/release.yml` signer.
+- In a clean temporary home, Skills CLI `1.9.1` installed the actual public GitHub source pinned at `3f78377f48218bcdce16c91f098b0df607198661` for Codex CLI, Claude Code and OpenClaw. All three installed skill directories matched the canonical bytes. The lock entry recorded GitHub and the verified commit. An initial attempt that stripped the system's network proxy settings timed out cloning. The successful retry used the proxy settings and anonymous npm and Git access.
+- [Rehearsal run 46622361892](https://github.com/CoinsAgent/agent-auth/actions/runs/46622361892) had a successful `validate` job and a waiting `rehearse` job. The pending-deployments API reported required reviewer `CoinsAgent` for environment `29123355682`. Cancelling the run produced terminal `cancelled` status and a cancelled rehearsal job. The publish job was skipped and the release inventory remained empty.
+- [Rejection run 46622504038](https://github.com/CoinsAgent/agent-auth/actions/runs/46622504038) reached the same protected reviewer gate. The approvals API returned an empty decision history, and the run was still waiting at 18:05 Asia/Shanghai on 2026-12-01. The designated human reviewer was asked to reject this run in GitHub. A fresh approved rehearsal follows the recorded rejection.
 
 | Local command or probe | Observed result |
 |---|---|
@@ -38,7 +45,7 @@ The distribution check ran on headless Linux with Node 22.23.3, npm 10.9.9 and S
 | Criteria | Evidence boundary |
 |---|---|
 | AC-01–13 | Independent source and reproducible local CLI/skill assets with the verified upstream artifact. Full provenance and package inventory checks passed locally. |
-| AC-14–23 | Real installers and all supported target/scope combinations passed locally. AC-14's public GitHub asset and AC-15's hosted tag or commit require the exact reviewed source/assets on GitHub. A loopback HTTP URL and the Git mirror exercise the commands locally. |
+| AC-14–23 | Real installers and all supported target/scope combinations passed locally. The actual GitHub source install at the full approved commit passed for AC-15. AC-14's exact public Release asset URL still requires authorized publication. The loopback HTTP URL exercises the same npm installation command locally. |
 | AC-24–51 | The installed package and native runtime probes exercised the authoritative WalletGate public APIs, protected state, denial and recovery. The server tests cover suspension/restoration in the separate native regression runs. A full public-distribution run on each runtime still depends on the GitHub asset and skill ref. |
 | AC-52–61 | The packaged upgrade, rollback and reinstall worked with local compatible versions. Hosted reviewed upgrade and rollback with retained ownership remain unverified. |
 | AC-62–75 | The candidate package, checksum, provenance binding, build reproducibility, protected environment configuration and local approval/draft fixtures passed. AC-63 and AC-75 still require hosted evidence. The fixture outcomes do not establish a real GitHub reviewer wait, rejection, cancellation or protected success. The authorized rehearsal has read-only access to release content. |
@@ -49,8 +56,8 @@ The GitHub-only model uses npm as an installer and an anonymous source of the pi
 ## Technical review and delivery gate
 
 - Fresh review covered the full WalletGate and Agent Auth diffs, declared paths, package allowlist, pinned installer and actions, inherited WalletGate dependency pins, approval history, and release artifact and tag handling. Both review branches passed `git diff --check`. The cold-cache fixture now disables npm's own update check and accepts repeated reads of the exact asset URL. Setup reports when the CLI installation succeeded and skill placement needs recovery. Release draft tests check mismatched tags before mutation and require confirmation of immutable publication.
-- Local source, install, package, runtime, regression and approval-model checks ran successfully. The required live GitHub approval evidence and installation from the exact public GitHub asset and pinned repository ref are pending. The user approved the local result and the controlled rehearsal. Actual publication is a separate human decision.
-- Story status is `BLOCKED` at the hosted evidence boundary. The result has not reached `QA_PASSED` or `ACCEPTED`.
+- Local source, install, package, runtime, regression and approval-model checks ran successfully. Live preparation, artifact attestations, public GitHub skill installation, reviewer wait and cancellation are verified. The human rejection, fresh approved rehearsal and installation from the exact public GitHub asset remain pending. Actual publication is a separate human decision.
+- Story status is `BLOCKED` while the rejection run waits for the designated GitHub reviewer. The result has not reached `QA_PASSED` or `ACCEPTED`.
 
 ## Historical registry-model evidence
 
