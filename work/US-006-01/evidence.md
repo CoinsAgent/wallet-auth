@@ -1,6 +1,6 @@
 # Verification evidence — US-006-01
 
-Status: PARTIAL
+Status: PASS
 
 ## GitHub-only candidate
 
@@ -27,6 +27,20 @@ Status: PARTIAL
 ## Public release authorization
 
 - On 2026-12-01 (Asia/Shanghai), the user explicitly authorized enabling immutable releases on `CoinsAgent/agent-auth` and publishing Agent Auth `v0.1.0` from `3f78377` through the protected release workflow. The authenticated preflight confirmed `CoinsAgent`, the approved `main` SHA, an absent version tag, an empty release inventory, and the designated `release` protection rules.
+- The authorized repository setting change succeeded. A fresh authenticated read confirmed `enabled: true` for immutable releases. A creation-only Git lease pushed `refs/tags/v0.1.0` at the exact approved commit, independently confirmed by `git ls-remote`.
+- [Tagged preparation run 46628940939](https://github.com/CoinsAgent/agent-auth/actions/runs/46628940939) succeeded. All seven downloaded files matched the hosted rehearsal candidate byte for byte. `sha256sum -c SHA256SUMS` and the exact tag verifier passed. The manifest SHA-256 is `5490df599e4c7d762655acf8939c85ef757265dd46ac8bf0a8b458fd35a6c5f9`.
+- `gh attestation verify` exited 0 for all seven tagged files with source `3f78377`, ref `refs/tags/v0.1.0` and the reviewed release workflow signer.
+- Anonymous Skills CLI `1.9.1` installed the real public tag `CoinsAgent/agent-auth@v0.1.0` from an isolated empty home. The Codex CLI, Claude Code and OpenClaw project copies all matched the canonical skill. The lock recorded tag `v0.1.0` and the exact approved commit.
+- [Publication run 46629528963](https://github.com/CoinsAgent/agent-auth/actions/runs/46629528963) selected tag `v0.1.0`, tagged preparation run `46628940939` and the verified manifest. GitHub completed validation and reported the publish job waiting for `CoinsAgent` in protected environment `release` (ID `29123355682`). The human reviewer was asked to approve this specific publication run.
+- GitHub recorded `CoinsAgent` approving the first publication attempt. The publish job stopped at `The GitHub draft release could not be verified` after draft creation. An authenticated API read found exactly one unpublished draft, ID `464625745`, with zero assets. All candidate bytes and the approved tag were retained.
+- [Publication retry 46630066123](https://github.com/CoinsAgent/agent-auth/actions/runs/46630066123) resumed the existing draft with the exact tag, preparation run and digest. GitHub reported it waiting, recorded approval by `CoinsAgent` (user ID `287687015`) in the same `release` environment, then completed the publish job successfully on attempt 1.
+- [Agent Auth v0.1.0](https://github.com/CoinsAgent/agent-auth/releases/tag/v0.1.0) is public and immutable. The unauthenticated GitHub API reports release ID `464625745`, publication at `2026-12-01T10:49:44Z`, and the seven expected assets. `gh release verify v0.1.0` validated GitHub's release attestation and resolved the exact approved commit. `gh release verify-asset` validated the approved CLI tarball against the same attestation. An anonymous download of all seven files matched the tagged candidate byte for byte and passed `sha256sum -c SHA256SUMS`.
+- Public installation verifier exited 0. Separate fresh Linux client homes and empty npm caches installed the CLI from the exact HTTPS release URL and from the verified local file with npm offline. The URL installation log recorded the asset fetch and no npm registry requests. Both clients ran Agent Auth `0.1.0` and installed a private package with zero runtime dependencies. The first trial stopped before installation because npm rejected using the same path for both config files. The passing trial supplied separate empty config files and no account credentials. Log at `/tmp/us00601-github-hosted.yMTNcw/public-install-verified.log`.
+- The same verifier passed anonymous `npm exec` onboarding directly from the immutable release URL for Codex CLI, Claude Code and OpenClaw. Each clean environment installed a persistent exact CLI and matching canonical project skill without creating wallet state.
+- The full scoped WalletGate verifier at local revision `9b9189f` exited 0. It passed 43 harness, 41 structure, 379 app and 91 browser tests, plus scope, lint, typecheck and build. Log at `/tmp/us00601-github-hosted.yMTNcw/release-walletgate-verify.log`.
+- The release lifecycle probe ran the exact tagged `v0.1.0` tarball and a locally built compatible `0.1.1` fixture against a real loopback WalletGate issuer. It passed separately for all three skill targets. The original identity file, issuer and application ownership persisted through upgrade, rollback, uninstall and reinstall. The newer fixture stayed local. The first probe's npm pack output included a prepack message, which prevented JSON parsing. The successful retry ran static verification separately before packing. Log at `/tmp/us00601-github-hosted.yMTNcw/release-lifecycle-retry.log`.
+
+## Verification
 
 | Local command or probe | Observed result |
 |---|---|
@@ -46,24 +60,30 @@ Status: PARTIAL
 
 The distribution check ran on headless Linux with Node 22.23.3, npm 10.9.9 and Skills CLI 1.9.1. Native probes used Codex CLI 0.172.0, Claude Code 2.1.333 and OpenClaw 2026.5.18, with local synthetic model and issuer fixtures. The runtime scripts and installed executable were staged in `/tmp/us00601-github-runtime.06gIOn`.
 
-## Verification boundaries
+## Acceptance matrix
 
 | Criteria | Evidence boundary |
 |---|---|
 | AC-01–13 | Independent source and reproducible local CLI/skill assets with the verified upstream artifact. Full provenance and package inventory checks passed locally. |
-| AC-14–23 | Real installers and all supported target/scope combinations passed locally. The actual GitHub source install at the full approved commit passed for AC-15. AC-14's exact public Release asset URL still requires authorized publication. The loopback HTTP URL exercises the same npm installation command locally. |
-| AC-24–51 | The installed package and native runtime probes exercised the authoritative WalletGate public APIs, protected state, denial and recovery. The server tests cover suspension/restoration in the separate native regression runs. A full public-distribution run on each runtime still depends on the GitHub asset and skill ref. |
-| AC-52–61 | The packaged upgrade, rollback and reinstall worked with local compatible versions. Hosted reviewed upgrade and rollback with retained ownership remain unverified. |
-| AC-62–75 | The candidate, artifact hashes and attestations, protected environment configuration and local failure fixtures passed. Live waiting, rejection, cancellation and approved verification of the exact hosted candidate satisfy the AC-75 rehearsal. AC-63 and the public publication path still require the separately authorized immutable GitHub Release. |
-| AC-76–81 | Scope and WalletGate regression checks run locally. Review approval, any approved PR/CI, human acceptance and eventual release have their separate gates. |
+| AC-14–23 | Installed from the exact immutable GitHub asset URL with an empty cache and blank npm configs, then from the verified local file offline. Anonymous pinned Skills CLI installation passed at the approved commit and version tag. Real public-URL onboarding passed for all three targets, and the local package suite covered user and project scopes, idempotence, conflicts and diagnostics. |
+| AC-24–51 | The public release tarball matched the package used for the installed regressions and isolated native probes. They exercised the authoritative WalletGate public APIs, protected state, denial and recovery in local/test deployments. The server tests cover suspension/restoration in the separate native regression runs. |
+| AC-52–61 | The exact release tarball and local compatible `0.1.1` fixture exercised upgrade, rollback, reinstall and retained identity, issuer and owned applications separately for all three skill targets. The local compatible fixture is the coverage for the other version in this first public release. |
+| AC-62–75 | The public immutable release tag, full inventory, bytes, checksums and attestations match the reviewed tagged candidate. The protected workflow published after real human approval. The failed first attempt retained an empty unpublished draft, and the successful protected retry used the same verified assets. The separate rehearsal exercised live waiting, rejection, cancellation and approved artifact verification with publication disabled. |
+| AC-76–81 | Full scoped WalletGate verification and independent tagged package verification passed. Finished-result approval for the WalletGate PR/CI and human merge remain the next delivery gates. |
 
 The GitHub-only model uses npm as an installer and an anonymous source of the pinned Skills CLI. It has no npm publishing configuration or npmjs.com account dependency.
 
-## Technical review and delivery gate
+## Review
 
 - Fresh review covered the full WalletGate and Agent Auth diffs, declared paths, package allowlist, pinned installer and actions, inherited WalletGate dependency pins, approval history, and release artifact and tag handling. Both review branches passed `git diff --check`. The cold-cache fixture now disables npm's own update check and accepts repeated reads of the exact asset URL. Setup reports when the CLI installation succeeded and skill placement needs recovery. Release draft tests check mismatched tags before mutation and require confirmation of immutable publication.
-- Local source, install, package, runtime, regression and approval-model checks ran successfully. Live preparation, artifact attestations, public GitHub skill installation, reviewer wait, cancellation, rejection and approved rehearsal are verified. Installation from the exact public GitHub asset remains pending. Actual publication is a separate human decision.
-- Story status is `IN_PROGRESS` for the separately authorized public-release workflow and installation verification.
+- Fresh final review rechecked the exact public tag and all seven attested assets, protected review history and failed-draft recovery, the cold-cache installation and three runtime onboards, and the complete declared-path diff. WalletGate product and package code match the revisions used for the full verifiers. The changes after the WalletGate verification run are evidence and story status records.
+- Story status is `QA_PASSED`. WalletGate PR/CI awaits explicit human approval of the finished result. Human merge records acceptance.
+
+## Known limitations
+
+- The compatible upgrade fixture `0.1.1` is local. The release inventory contains the first public version, `v0.1.0`.
+- Local and hosted tar tools encode unused skill archive header fields differently. Tagged preparation, hosted rehearsal and the immutable public release used byte-identical assets, and both archives extract to the same canonical skill.
+- The client verification used local/test WalletGate deployments with synthetic credentials and model fixtures. Scope, review and acceptance records distinguish the public package release from the pending WalletGate PR/CI and human merge.
 
 ## Historical registry-model evidence
 
