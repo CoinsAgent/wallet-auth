@@ -4,7 +4,7 @@
 
 - Story: `backlog/US-006-01.md`, AC-01–AC-81. CoinsAgent approved on 2026-12-01 Asia/Shanghai, then created the independent public `CoinsAgent/agent-auth` repository and selected MIT for Agent Auth and the redistributed CLI artifact. Review channel: this delivery conversation.
 - WalletGate branch: `codex/us-006-01-agent-auth-distribution`. Compare to `e85493893d67c06393591de01294f92434526e25` on `origin/main`. Acceptance carry-forward commit `c4c619a` supplies the two named parent paths in the scope.
-- Agent Auth: empty remote verified through GitHub; use sibling checkout `/home/btc/code/agent-auth` with an independent local branch. Final PR and CI follow finished-result approval. A new empty repository will need a base branch before its first PR.
+- Agent Auth: empty remote verified through GitHub; use sibling checkout `/home/btc/code/agent-auth` with an independent local branch. Final PR and CI follow finished-result approval. A local empty base at `ce876e3` provides the common ancestor for its first PR. The remote is still empty. The local base and delivery branch can be pushed in the review phase.
 - WalletGate pre-edit checks on the carry-forward revision: `node scripts/check-lockfile.mjs`, `npm ci --no-audit --no-fund`, and `bash scripts/verify.sh` exited 0. The full baseline passed 43 harness tests, 41 structure tests, 374 application tests, 91 browser tests, lint, types and build. The acceptance-only scope check exited 0.
 - GitHub REST returned 404 for the release environment, and npm registry returned 404 for the public package. Confirm the actual human-protected environment and npm namespace/bootstrap with the authorized owner before controlled hosted verification. Public publishing has a separate approval.
 - Runtime inventory: Node 22.23.3, npm 10.9.9, util-linux flock 2.37.2, Codex CLI 0.172.0, OpenClaw 2026.5.18. Claude Code was absent at preflight. Actual runtime isolation and runtime-specific E2E are required verification.
@@ -53,3 +53,5 @@ Path refinement: `cli/agent-command.ts` owns the shared flag parser and existing
 Path refinement: `cli/applications.ts` reuses the existing public application projection schema with the agent transport so credentials in unexpected response fields are discarded before output.
 
 Path refinement: the MIT notice for the CLI artifact belongs at `docs/AGENT_CLI_LICENSE.md`. The executable ownership checker rejects a non-source file under `cli/`. The complete branch diff removes the intermediate placement.
+
+Path refinement: `tests/app/agent-cli.test.ts` can run its existing recovery and concurrency cases against the installed package using the same executable override as the distribution integration suite.

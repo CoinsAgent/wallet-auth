@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -143,3 +145,82 @@ it('protects installed package and project paths before creating state', async (
     await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' });
   }
 });
+
+it('rejects an untrusted TLS certificate before sending an HTTP request or creating a wallet', async () => {
+  const state = join(root, 'tls-state');
+  const certificate = join(root, 'fixture.pem');
+  const key = join(root, 'fixture-key.pem');
+  await execute('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+    '-nodes', '-sha256', '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1', '-days', '1',
+    '-keyout', key, '-out', certificate]);
+  let requests = 0;
+  const server = createHttpsServer({ key: await readFile(key), cert: await readFile(certificate) }, (_request, response) => {
+    requests++;
+    response.end();
+  });
+  try {
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing TLS fixture address');
+    expect(await cli(state, 'init', '--origin', 'https://127.0.0.1:' + address.port)).toMatchObject({
+      status: 3, result: { error: expect.stringContaining('compatibility') },
+    });
+    expect(requests).toBe(0);
+    await expect(stat(join(state, 'walletgate', 'agent-runtime.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it('uses each installed registration authentication method with self-only machine access', async () => {
+  await withGate(true, async origin => {
+    const state = join(root, 'machine-state');
+    const otherState = join(root, 'other-owner');
+    expect((await cli(state, 'init', '--origin', origin)).status).toBe(0);
+    expect((await cli(otherState, 'init', '--origin', origin)).status).toBe(0);
+    const key = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwks = join(root, 'public-jwks.json');
+    await writeFile(jwks, JSON.stringify({ keys: [{ ...key.publicKey.export({ format: 'jwk' }),
+      kid: 'fixture', alg: 'RS256', use: 'sig' }] }));
+    const credentials: { id: string; token: string }[] = [];
+    const endpoint = origin + '/api/auth/oauth2/token';
+    for (const method of ['client_secret_basic', 'client_secret_post', 'private_key_jwt']) {
+      const args = ['create', '--machine', '--auth-method', method, '--self-operation', 'read',
+        '--request-id', randomUUID(), '--name', 'Machine fixture ' + method];
+      if (method === 'private_key_jwt') args.push('--jwks-file', jwks);
+      const response = await cli(state, ...args);
+      expect(response.status).toBe(0);
+      const id = response.result.application.clientId;
+      const form = new URLSearchParams({ grant_type: 'client_credentials', scope: 'clients:read', resource: 'urn:walletgate:self-management' });
+      const headers = new Headers({ 'content-type': 'application/x-www-form-urlencoded' });
+      if (method === 'private_key_jwt') {
+        const now = Math.floor(Date.now() / 1000);
+        const encode = (object: object) => Buffer.from(JSON.stringify(object)).toString('base64url');
+        const assertion = encode({ alg: 'RS256', kid: 'fixture' }) + '.' +
+          encode({ iss: id, sub: id, aud: endpoint, iat: now, exp: now + 60, jti: randomUUID() });
+        form.set('client_id', id);
+        form.set('client_assertion_type', 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
+        form.set('client_assertion', assertion + '.' + sign('RSA-SHA256', Buffer.from(assertion), key.privateKey).toString('base64url'));
+      } else {
+        const { client_secret: secret } = JSON.parse(await readFile(response.result.secret_file, 'utf8'));
+        if (method === 'client_secret_basic') headers.set('authorization', 'Basic ' + Buffer.from(id + ':' + secret).toString('base64'));
+        else {
+          form.set('client_id', id);
+          form.set('client_secret', secret);
+        }
+      }
+      const token = await fetch(endpoint, { method: 'POST', headers, body: form });
+      expect(token.status).toBe(200);
+      const { access_token: access } = await token.json();
+      expect(typeof access === 'string').toBe(true);
+      credentials.push({ id, token: access });
+    }
+    for (const { id, token } of credentials) {
+      const headers = { authorization: 'Bearer ' + token };
+      const sibling = credentials.find(other => other.id !== id)!.id;
+      expect((await fetch(origin + '/api/applications/' + id, { headers })).status).toBe(200);
+      expect((await fetch(origin + '/api/applications/' + sibling, { headers })).status).toBe(404);
+      expect((await cli(otherState, 'get', id)).status).not.toBe(0);
+    }
+  });
+}, 30_000);

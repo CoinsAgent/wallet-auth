@@ -13,6 +13,7 @@ type Gate = Awaited<ReturnType<typeof createTestWalletGate>>;
 type Hook = (request: Request, next: Gate['handle']) => Promise<Response>;
 let server: Server, gate: Gate, state: string, origin: string;
 let hook: Hook | undefined;
+const installedExecutable = process.env.AGENT_AUTH_TEST_EXECUTABLE;
 const stateFile = (file: string) => join(state, 'walletgate', 'agent-auth', file);
 const jsonError = (status: number, fields: Record<string,string> = {}, headers: Record<string,string> = {}) =>
   new Response(JSON.stringify({ error: 'Fixture response', ...fields }), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -33,8 +34,9 @@ afterEach(async () => {
 });
 
 async function cli(name: string, ...args: string[]) {
-  const child = spawn(process.execPath, ['--import', 'tsx', 'cli/index.ts', name, '--agent', ...args], {
-    env: { ...process.env, XDG_STATE_HOME: state }, stdio: ['ignore', 'pipe', 'pipe'],
+  const child = spawn(installedExecutable ?? process.execPath, installedExecutable ? [name, ...args] :
+    ['--import', 'tsx', 'cli/index.ts', name, '--agent', ...args], {
+    env: { ...process.env, AGENT_AUTH_ORIGIN: '', XDG_STATE_HOME: state }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stdout = '', stderr = '';
   child.stdout.on('data', value => stdout += value);
@@ -59,7 +61,7 @@ it('uses one persistent local signing identity, rejects a second issuer/profile,
   const identity = await init();
   expect((await init()).agent_id).toBe(identity.agent_id);
   expect((await ok('identity')).issuer).toBe(origin + '/api/auth');
-  expect((await cli('init', '--origin', 'https://elsewhere.example')).status).not.toBe(0);
+  expect((await cli('init', '--origin', 'http://127.0.0.1:1')).status).not.toBe(0);
   expect((await cli('identity','--profile','staging')).status).not.toBe(0);
   expect((await cli('identity','--state-dir',state)).status).not.toBe(0);
   expect(statSync(stateFile('identity.json')).mode & 0o777).toBe(0o600);

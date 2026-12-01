@@ -1,20 +1,48 @@
 # Verification evidence — US-006-01
 
-Status: NOT_RUN
+Status: PARTIAL
 
 ## Context and provenance
 
-- WalletGate baseline revision: `c4c619a` on `codex/us-006-01-agent-auth-distribution`.
-- Agent Auth baseline: public empty `CoinsAgent/agent-auth`, verified through GitHub and cloned locally.
-- Hosted CI: pending finished-result approval.
+- WalletGate product revision: `eb955b13d16316e29df510128f5a48648518edb5`. Scope base: `e85493893d67c06393591de01294f92434526e25` on `origin/main`. Parent acceptance is carried forward in `c4c619a`.
+- Independent Agent Auth review revision: `e68361e809a0eb320fad22b33d459c9acc3c3021` on `codex/us-006-01-agent-auth-distribution`, based on the local empty `main` commit `ce876e3`.
+- Candidate files: `/home/btc/code/agent-auth/artifacts/local-candidate-current/`. The release-manifest SHA-256 is `9104a0a352b3b3f24821c97714a629a686b3fcff2996d38cffa4f3b2bbeefbc2`. CLI tarball SHA-256 is `5146f921a65180be07f374d4f2215e5f1e8f1002a5a46104eabf79f2d22c57eb`. Both repositories and candidate files are local.
+- Environment: Linux, Node 22.23.3, npm 10.9.9, util-linux flock 2.37.2, Codex CLI 0.172.0, Claude Code 2.1.333 and OpenClaw 2026.5.18. Model endpoints for the Claude Code and OpenClaw execution probes were local synthetic fixtures.
+- Hosted story CI, release jobs and publication have not been requested.
 
 ## Verification
 
-- `node scripts/check-lockfile.mjs` exited 0.
-- `npm ci --no-audit --no-fund` exited 0 (332 packages).
-- `bash scripts/verify.sh` exited 0 on the pre-edit baseline with 43 harness tests, 41 structure tests, 374 application tests, 91 Playwright tests, dependency checks, lint, types and build. This was a WalletGate baseline, with no US-006-01 implementation or acceptance tests.
-- Acceptance-only scope check `python3 scripts/check_scope.py --base e85493893d67c06393591de01294f92434526e25 --head c4c619a --scope work/US-006/scope.json` exited 0.
+| Command or session | Observed result |
+|---|---|
+| WalletGate pre-edit `node scripts/check-lockfile.mjs`, `npm ci --no-audit --no-fund`, `bash scripts/verify.sh` | Exit 0. The full baseline passed 43 harness, 41 structure, 374 application and 91 browser tests, plus dependencies, lint, types and build. |
+| `npm test -- tests/app/agent-distribution.test.ts tests/app/agent-cli.test.ts` | Exit 0, 12 tests during focused implementation. |
+| `AGENT_AUTH_TEST_EXECUTABLE=/tmp/us00601-validation.71H59l/runtime/node_modules/.bin/agent-auth npm test -- tests/app/agent-distribution.test.ts` | Exit 0, 3 tests with the npm-installed executable. Covered existing state reuse, enabled/disabled discovery, substituted issuer/token/redirect, headless authentication, IAT, registration, read, default deletion denial, logout, sanitized projection and storage path rejection. The runtime tarball was from the same upstream source and preceded the metadata-only runtime version annotation. |
+| Agent Auth `npm run verify`, `npm run audit:bundle`, and `npm run release:prepare -- artifacts/local-candidate-current` | Exit 0 on `e68361e`. Three package suites tested clean npm installation, all runtime targets and installation scopes, idempotency, unrelated skill protection, version checks, upgrade/rollback/reinstallation, and release digest/substitution/reference rejection. Audit reported 0 known vulnerabilities in bundled dependencies. Local release preparation produced package, skill archive, SBOM, compatibility, notes and digests. |
+| `diff -rq artifacts/local-candidate-current /tmp/us00601-validation.71H59l/repeat-current-release` | Exit 0 for two independent local builds at `e68361e`. |
+| Agent Skills reference validator at `83021e2be457a9b6679148719c1f6074f0ad975e` | `skills-ref validate /home/btc/code/agent-auth/skills/agent-auth` exited 0 with “Valid skill”. |
+| actionlint 1.7.11 on both independent workflows | Exit 0. The downloaded tool archive matched its GitHub release SHA-256. |
+| Codex App Server `skills/list` and workspace-write `command/exec` | The installed skill was discovered. Agent Auth doctor passed after fixing the empty protective `.git` mount case. Executing the installed CLI through the sandbox passed the integration lifecycle test (1 selected; 2 not selected). A separate outer filesystem/network sandbox check passed doctor and verified that a peer runtime's test-state marker was invisible. |
+| Claude Code and OpenClaw local native CLI probes | Each process exited 0 and returned the successful tool result through the fixture model. Inside a restricted filesystem mount namespace, each installed executable initialized a wallet, authenticated, obtained a scoped token, created, fetched and updated a fixture app, logged out and read the original identity. Neither runtime could see the peer test-state marker. OpenClaw's native skill inventory also reported the workspace skill eligible. |
+| `STRUCTURE_SCOPE_BASE=origin/main STRUCTURE_SCOPE_HEAD=eb955b1 STRUCTURE_SCOPE_FILE=work/US-006-01/scope.json bash scripts/verify.sh` | Exit 0 on the pinned product revision. Passed 43 harness, 41 structure, 377 application and 91 browser tests, scope, lint, types and build. Log: `/tmp/walletgate-us-006-01-eb955b1.log`. |
+| Installed candidate extended regression suite | `AGENT_AUTH_TEST_EXECUTABLE=/tmp/us00601-validation.71H59l/runtime/node_modules/.bin/agent-auth npm test -- tests/app/agent-distribution.test.ts tests/app/agent-cli.test.ts` exited 0 (14 tests) with final Agent Auth package `e68361e`. The extended suite exercised local untrusted TLS rejection, all three confidential-client authentication methods, cross-wallet and sibling-client rejection, expiry recovery, reconciliation, exact-target deletion, incomplete logout and concurrent operations. `npm run typecheck` passed before the installed run. |
+| WalletGate full scoped run on intermediate `f6098a8` | Exit 0, 377 application and 91 browser tests plus harness, structure, dependency, scope, lint, types and build. An earlier attempt at `693add0` exited at the structure gate because it rejects a non-source notice in `cli/`. The notice moved to `docs/AGENT_CLI_LICENSE.md` before the succeeding run. |
 
-## Acceptance matrix, review and limitations
+Runtime probe sources used in this session include `/tmp/us00601-validation.71H59l/codex-agent-auth`, `codex-smoke.py`, `codex-isolation.py`, `runtime-probe.py` and `runtime-flow.sh` in the same temporary directory. The probes did not use real model credentials or shared WalletGate deployments.
 
-US-006-01 implementation checks and technical review are pending. See the [plan](plan.md) for the AC coverage map and infrastructure prerequisites.
+## Acceptance and review
+
+| Criteria | Evidence boundary |
+|---|---|
+| AC-01–13 | Independent local repository, packaged executable and generated canonical skill verified. The CLI bundle uses the declared WalletGate commit and MIT/third-party notices. The remote repository exists and is empty pending review. |
+| AC-14–23 | Clean local tarball and skill installation verified for the three target locations. The exact public registry install and one-command registry onboarding await the reviewed package's availability. |
+| AC-24–40 | Enabled and disabled WalletGate fixtures, discovery substitution/redirect checks, state reuse, package/project path guards and runtime filesystem isolation probes passed. The final installed-package suite also rejected a self-signed HTTPS issuer before sending an HTTP request. Exhaustive negative coverage on every runtime remains pending. |
+| AC-41–51 | Installed lifecycle and native runtime probes passed the recorded operations. The full cross-runtime matrix including confidential clients, expiry, reconciliation, policy denials, suspension and deletion-enabled cases remains pending. The final installed suite covered the three confidential-client methods, self-only authorization, cross-wallet denial, expiry, reconciliation and deletion. The authoritative server suite also covers suspension and restoration. |
+| AC-52–61 | Local fixture upgrade/rollback, version mismatch, retained identity across uninstallation and reinstallation passed. Upgrade/rollback with real candidates and complete application-ownership and recovery-state checks across all three runtimes remain pending. |
+| AC-62–75 | Pinning, inventories, credential scan, audit, local digest verification, immutable prior-run publication design and syntax checks are complete. The protected environment, hosted attestations and controlled approval/rejection/publication evidence remain pending. |
+| AC-76–81 | Local structural scope and app regressions passed. Review of the tracked changes found and corrected the license-placement and sandbox Git-marker problems. Full story QA, review authorization, PR/CI and human merge are pending. |
+
+## Remaining gates
+
+- GitHub returns HTTP 404 for `CoinsAgent/agent-auth`'s `release` environment. Human authorization was requested to configure required reviewer `CoinsAgent` and disable administrator bypass. The required human review cannot be exercised until that environment exists.
+- npm public registry returns HTTP 404 for `@coinsagent/agent-auth`. Namespace ownership and registry bootstrap must be confirmed by the authorized maintainer. Public publication has a separate authorization gate.
+- A controlled hosted release rehearsal still needs authorization and an environment/registry target. Local workflow syntax and release artifact tests do not establish that GitHub enforced a real reviewer or that npm accepted the OIDC trust configuration.

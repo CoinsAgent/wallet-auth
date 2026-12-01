@@ -81,6 +81,10 @@
     {
       "path": "cli/applications.ts",
       "kind": "file"
+    },
+    {
+      "path": "tests/app/agent-cli.test.ts",
+      "kind": "file"
     }
   ]
 }
