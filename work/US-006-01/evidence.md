@@ -46,6 +46,6 @@ Runtime probe sources used in this session include `/tmp/us00601-validation.71H5
 
 ## Remaining gates
 
-- GitHub returns HTTP 404 for `CoinsAgent/agent-auth`'s `release` environment. Human authorization was requested to configure required reviewer `CoinsAgent` and disable administrator bypass. The required human review cannot be exercised until that environment exists.
+- GitHub returns HTTP 404 for `CoinsAgent/agent-auth`'s `release` environment. The human authorized configuring required reviewer `CoinsAgent` and disabling administrator bypass on `CoinsAgent/agent-auth`. The GitHub connector confirms repository admin permissions for the account but offers no environment settings action. The Chrome, in-app and shared desktop browser entry points reported no available browser, and no authenticated GitHub CLI session was present. The public GitHub REST check still returned 404 after those attempts. Environment configuration and live reviewer verification remain blocked on administrative access.
 - npm public registry returns HTTP 404 for `@coinsagent/agent-auth`. Namespace ownership and registry bootstrap must be confirmed by the authorized maintainer. Public publication has a separate authorization gate.
 - A controlled hosted release rehearsal still needs authorization and an environment/registry target. Local workflow syntax and release artifact tests do not establish that GitHub enforced a real reviewer or that npm accepted the OIDC trust configuration.
