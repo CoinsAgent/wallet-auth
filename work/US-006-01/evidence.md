@@ -8,7 +8,12 @@ Status: PARTIAL
 - The independent Git checkout had surviving project files and prior local assets. It had no recoverable Git history, no GitHub branch and no workflow files. The independent review branch `codex/us-006-01-github-only` now contains the local empty base `f9f9e93`, recovered source `b652d3f` and GitHub-only candidate `3f78377f48218bcdce16c91f098b0df607198661`.
 - The candidate embeds WalletGate commit `eb955b13d16316e29df510128f5a48648518edb5`. Its Git tree `9ffdbef5d53821c0762927af63d9eb83f07d0edd` matches the vendor manifest. The vendor manifest SHA-256 is `ed34d429bb96a6ea2d1c95c35120db5856484cacf18d2be900c820dc2d8ae895`.
 - Reviewed files are in `/home/btc/code/agent-auth/artifacts/github-only-candidate/`. Manifest SHA-256 `e9238a747cc7e955b936aa1e93d7829798b90855626e0a38d05ff9e8ecf7021a`. CLI tarball SHA-256 `5345a67bac6bbb2879bc7dfbc4cbef3a0fa9d3710708f7f00c01d4a782a85488`. Skill archive SHA-256 `d7551c62ecb13cbcb9841cbb3b8834d244af475a5bce6cf4cb27b118724b2c82`.
-- A fresh public GitHub API check confirmed `release` environment ID `29123355682`, required human reviewer `CoinsAgent` and administrator bypass disabled. The GitHub repository has no branch heads. Hosted CI, rehearsal and public release remain at their separate authorization gates.
+- Before initialization, the public GitHub API reported no branch heads or Actions workflows. It confirmed `release` environment ID `29123355682`, required human reviewer `CoinsAgent` and administrator bypass disabled.
+
+## Hosted rehearsal authorization
+
+- On 2026-12-01 (Asia/Shanghai), the user approved local candidate `3f78377` and authorized initializing the GitHub default branch and running the release rehearsal with publication disabled. The exact local commit and all candidate checksums were reverified after approval.
+- The local GitHub CLI had no active login. GitHub rejected the SSH agent's available key. A temporary GitHub CLI device sign-in was started for `CoinsAgent`. Authentication is required to seed the exact commit and dispatch Actions.
 
 | Local command or probe | Observed result |
 |---|---|
@@ -36,7 +41,7 @@ The distribution check ran on headless Linux with Node 22.23.3, npm 10.9.9 and S
 | AC-14–23 | Real installers and all supported target/scope combinations passed locally. AC-14's public GitHub asset and AC-15's hosted tag or commit require the exact reviewed source/assets on GitHub. A loopback HTTP URL and the Git mirror exercise the commands locally. |
 | AC-24–51 | The installed package and native runtime probes exercised the authoritative WalletGate public APIs, protected state, denial and recovery. The server tests cover suspension/restoration in the separate native regression runs. A full public-distribution run on each runtime still depends on the GitHub asset and skill ref. |
 | AC-52–61 | The packaged upgrade, rollback and reinstall worked with local compatible versions. Hosted reviewed upgrade and rollback with retained ownership remain unverified. |
-| AC-62–75 | The candidate package, checksum, provenance binding, build reproducibility, protected environment configuration and local approval/draft fixtures passed. AC-63 and AC-75 still require hosted evidence. The fixture outcomes do not establish a real GitHub reviewer wait, rejection, cancellation or protected success. The rehearsal has read-only access to release content and needs explicit authorization after review. |
+| AC-62–75 | The candidate package, checksum, provenance binding, build reproducibility, protected environment configuration and local approval/draft fixtures passed. AC-63 and AC-75 still require hosted evidence. The fixture outcomes do not establish a real GitHub reviewer wait, rejection, cancellation or protected success. The authorized rehearsal has read-only access to release content. |
 | AC-76–81 | Scope and WalletGate regression checks run locally. Review approval, any approved PR/CI, human acceptance and eventual release have their separate gates. |
 
 The GitHub-only model uses npm as an installer and an anonymous source of the pinned Skills CLI. It has no npm publishing configuration or npmjs.com account dependency.
@@ -44,7 +49,7 @@ The GitHub-only model uses npm as an installer and an anonymous source of the pi
 ## Technical review and delivery gate
 
 - Fresh review covered the full WalletGate and Agent Auth diffs, declared paths, package allowlist, pinned installer and actions, inherited WalletGate dependency pins, approval history, and release artifact and tag handling. Both review branches passed `git diff --check`. The cold-cache fixture now disables npm's own update check and accepts repeated reads of the exact asset URL. Setup reports when the CLI installation succeeded and skill placement needs recovery. Release draft tests check mismatched tags before mutation and require confirmation of immutable publication.
-- Local source, install, package, runtime, regression and approval-model checks ran successfully. The required live GitHub approval evidence and installation from the exact public GitHub asset and pinned repository ref are pending. An initialized default branch is required to run the protected workflow. Finished-result review and explicit authorization for the controlled rehearsal remain necessary. Actual publication is a separate human decision.
+- Local source, install, package, runtime, regression and approval-model checks ran successfully. The required live GitHub approval evidence and installation from the exact public GitHub asset and pinned repository ref are pending. The user approved the local result and the controlled rehearsal. Actual publication is a separate human decision.
 - Story status is `BLOCKED` at the hosted evidence boundary. The result has not reached `QA_PASSED` or `ACCEPTED`.
 
 ## Historical registry-model evidence
