@@ -8,15 +8,34 @@ import { spawn } from 'node:child_process';
 export type Credential = { origin:string; access_token:string; refresh_token:string; expires_at:number; authorization_id:string; owner:string; issuer:string; permissions:Record<string,string[]>; registration:boolean; grant_expires_at:number };
 export class CliError extends Error { constructor(message:string,public code=1){super(message);} }
 const repository=resolve(fileURLToPath(new URL('../',import.meta.url)));
+let installedAgent = false;
+
+export function enforceInstalledAgentStorage() {
+  installedAgent = true;
+}
+
+function assertOutsideInstallations(path: string) {
+  const installationDirectories = new Set(['node_modules', '.agents', '.claude', '.openclaw', '.codex', '.git']);
+  for (let directory = path; directory !== dirname(directory); directory = dirname(directory)) {
+    const name = relative(dirname(directory), directory);
+    if (installationDirectories.has(name) || lstatSync(join(directory, '.git'), { throwIfNoEntry: false }) ||
+        lstatSync(join(directory, 'package.json'), { throwIfNoEntry: false })) {
+      throw new CliError('Store protected agent state outside projects, installed packages and skills.', 2);
+    }
+  }
+}
+
 export function safeDirectory(path:string){
   if(!isAbsolute(path))throw new CliError('Credential storage requires an absolute path.',2);
+  if(installedAgent && resolve(path) !== path)throw new CliError('Use a canonical absolute path for protected agent state.',2);
   const relativePath=relative(repository,path);
   if(relativePath!== '..' && !relativePath.startsWith('..'+sep))throw new CliError('Store credentials outside the repository.',2);
-  mkdirSync(path,{recursive:true,mode:0o700});
   for(let current=path;;current=dirname(current)){
-    if(lstatSync(current).isSymbolicLink())throw new CliError('Credential paths cannot contain symlinks.',2);
+    if(lstatSync(current,{throwIfNoEntry:false})?.isSymbolicLink())throw new CliError('Credential paths cannot contain symlinks.',2);
     if(dirname(current)===current)break;
   }
+  if(installedAgent)assertOutsideInstallations(path);
+  mkdirSync(path,{recursive:true,mode:0o700});
   const info=lstatSync(path);
   if(!info.isDirectory() || info.uid!==process.getuid?.() || (info.mode&0o077)!==0)throw new CliError('Credential directory must be owned by you with permissions 0700.',2);
 }

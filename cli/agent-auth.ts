@@ -5,10 +5,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createSiweMessage, parseSiweMessage } from 'viem/siwe';
 import { z } from 'zod';
 import { CliError, readPrivate, writePrivate } from './auth';
+import { agentTokenPath, walletSessionGrant } from './agent-discovery';
 import { type AgentIdentity, agentIdentityStore, publicAgentIdentity } from './identity';
 
 const resource = 'urn:walletgate:agent-management';
-const grantType = 'urn:walletgate:oauth:grant-type:wallet-session';
 const statement = 'Authorize autonomous application management for this WalletGate identity.';
 const scopes = ['clients:register', 'clients:read', 'clients:update', 'clients:delete'] as const;
 const scopeType = z.enum(scopes);
@@ -175,9 +175,9 @@ export function agentExecution(operation: string, explicitScopes: string[] = [])
     const current = credential!.tokens[scope];
     if (!fresh && current && current.expiresAt * 1000 > Date.now() && credential!.expiresAt > Date.now()) return current;
     async function issue() {
-      return request('/api/auth/oauth2/token', {
+      return request(agentTokenPath, {
         method: 'POST', headers: headlessHeaders(credential!.cookie, 'application/x-www-form-urlencoded'),
-        body: new URLSearchParams({ grant_type: grantType, resource, client_id: 'walletgate-agent', scope }),
+        body: new URLSearchParams({ grant_type: walletSessionGrant, resource, client_id: 'walletgate-agent', scope }),
       }, true, deadline);
     }
     let issued;

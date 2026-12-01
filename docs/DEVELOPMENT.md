@@ -457,3 +457,9 @@ node --env-file=.env --import tsx scripts/agent-management.ts restore --wallet 0
 ```
 
 Suspension cuts off the wallet's autonomous sessions and registration attempts. After restoration, the agent signs in again. Existing apps retain their independent machine authorization. Ordinary agent logout closes only the current session.
+
+### Agent Auth distribution artifact
+
+After committing the reviewed CLI inputs, run `node scripts/build-agent-cli.mjs dist/agent-cli` with the locked development dependencies installed. The output contains the Node.js agent entry, MIT and third-party license files, a dependency audit lock, the skill inputs and a source manifest with SHA-256 digests. The independent Agent Auth repository verifies and imports this artifact. Both entries invoke the same autonomous command implementation.
+
+The installed CLI verifies WalletGate discovery through `/api/auth/.well-known/openid-configuration`. An enabled server advertises the wallet-session extension grant and the compatible public agent API profile. It binds token and revocation to the trusted origin and uses the existing public agent SIWE, IAT and application endpoints. No authentication credentials are sent during discovery.

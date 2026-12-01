@@ -236,3 +236,9 @@ New `cli/` is server-runtime code: thin index.ts entry, auth.ts login/loopback/s
 `backend/oidc/agent.ts` owns the wallet-session OAuth extension and agent authority lifecycle, published through the existing OIDC index. Wallet-auth composes agent-purpose SIWE into its native session path. Applications keeps shared registration, quotas, reconciliation and CRUD, and OIDC machine registration keeps privileged scope assignment. Bootstrap provisions the agent schema and system client on fresh storage. `scripts/agent-management.ts` is a local operator entry point for suspension.
 
 The existing Linux CLI owns protected identity in `cli/identity.ts` and session/token/retry transport in `cli/agent-auth.ts`. It reuses the application commands and communicates only through HTTP. The repository skill lives at `.agents/skills/agent-auth/SKILL.md` with one workflow reference. Existing browser journeys and ownership rules apply. Exact paths are declared in `work/US-006/scope.json`.
+
+## US-006-01 Agent Auth distribution
+
+WalletGate retains the behavior in `cli/`. The packaged adapter uses the same agent command path, with discovery and installed-state location checks in the CLI. `scripts/build-agent-cli.mjs` creates an independently runnable bundle and a source and dependency manifest. Integration coverage lives under `tests/app/`.
+
+The independent `CoinsAgent/agent-auth` repository owns the npm package, installation, canonical release skill, compatibility and release automation. Its installed executable delegates WalletGate commands to the verified artifact in `vendor/walletgate/`. Its tests and release scripts consume the artifact manifest and use WalletGate's documented public HTTP interfaces. The [delivery plan](../work/US-006-01/plan.md) defines the paths and owners in both repositories.

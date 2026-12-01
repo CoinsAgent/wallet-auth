@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "story": "US-006-01",
+  "allowed": [
+    {
+      "path": "backlog/US-006-01.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-01/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-01/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-01/scope.json",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "cli/LICENSE",
+      "kind": "file"
+    },
+    {
+      "path": "cli/index.ts",
+      "kind": "file"
+    },
+    {
+      "path": "cli/agent-auth.ts",
+      "kind": "file"
+    },
+    {
+      "path": "cli/auth.ts",
+      "kind": "file"
+    },
+    {
+      "path": "cli/agent-discovery.ts",
+      "kind": "file"
+    },
+    {
+      "path": "cli/agent-distribution.ts",
+      "kind": "file"
+    },
+    {
+      "path": "scripts/build-agent-cli.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "package.json",
+      "kind": "file"
+    },
+    {
+      "path": "package-lock.json",
+      "kind": "file"
+    },
+    {
+      "path": "tests/app/agent-distribution.test.ts",
+      "kind": "file"
+    },
+    {
+      "path": "cli/agent-command.ts",
+      "kind": "file"
+    }
+  ]
+}
