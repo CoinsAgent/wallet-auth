@@ -30,7 +30,9 @@ const { metafile } = await build({
 
 const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'));
 const pkgNames = new Set();
-for (const input of Object.keys(metafile.inputs)) {
+const outputInputs = Object.values(metafile.outputs).flatMap(output => Object.entries(output.inputs));
+for (const [input, { bytesInOutput }] of outputInputs) {
+  if (!bytesInOutput) continue;
   if (input.startsWith('cli/')) continue;
   const packagePath = input.match(/^(.*?node_modules\/(?:@[^/]+\/)?[^/]+)(?=\/(?!.*node_modules\/))/)?.[1];
   if (!packagePath || !lock.packages[packagePath]?.integrity) {
@@ -40,16 +42,23 @@ for (const input of Object.keys(metafile.inputs)) {
 }
 
 const dependencies = [];
+const identifiers = new Set();
 const licenses = [];
 const auditPackages = {};
 for (const path of [...pkgNames].sort()) {
-  const { version, resolved, integrity, license } = lock.packages[path];
+  const { version, resolved, integrity } = lock.packages[path];
   const name = path.split('node_modules/').at(-1);
   const directory = resolve(root, path);
+  const { license } = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'));
+  if (typeof license !== 'string') throw new Error('Missing third-party license metadata for ' + name);
+  const identifier = name + '@' + version;
+  if (identifiers.has(identifier)) continue;
+  identifiers.add(identifier);
   const licenseNames = (await readdir(directory)).filter(name => /^(license|copying|notice)(\.|$)/i.test(name)).sort();
   if (!licenseNames.length) throw new Error('Missing third-party license for ' + name);
   dependencies.push({ name, version, license, integrity, resolved });
-  auditPackages[path] = { version, resolved, integrity };
+  if (auditPackages['node_modules/' + name]) throw new Error('Audit package has multiple bundled versions: ' + name);
+  auditPackages['node_modules/' + name] = { version, resolved, integrity };
   for (const file of licenseNames) {
     licenses.push('# ' + name + '@' + version + ' / ' + file + '\n\n' +
       await readFile(resolve(directory, file), 'utf8'));
