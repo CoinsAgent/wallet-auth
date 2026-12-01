@@ -12,6 +12,14 @@ const resource = 'urn:walletgate:agent-management';
 const statement = 'Authorize autonomous application management for this WalletGate identity.';
 const scopes = ['clients:register', 'clients:read', 'clients:update', 'clients:delete'] as const;
 const scopeType = z.enum(scopes);
+const publicClientId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+export const agentApplication = z.object({
+  clientId: publicClientId,
+  name: z.string(),
+  redirectUris: z.array(z.string()),
+  createdAt: z.string(),
+  profile: z.string(),
+});
 type Scope = typeof scopes[number];
 type Outcome = 'recoverable' | 'terminal' | 'indeterminate';
 type Json = Record<string, unknown>;
@@ -219,12 +227,23 @@ export function agentExecution(operation: string, explicitScopes: string[] = [])
     const mutation = method === 'PATCH' || method === 'DELETE';
     const verify = mutation && explicitScopes.includes('clients:read');
     if (verify) await authenticated(path, scope, 'GET');
-    try { return (await authenticated(path, scope, method, body, extra, !mutation)).body; }
+    try {
+      const data = (await authenticated(path, scope, method, body, extra, !mutation)).body;
+      if (mutation) {
+        const response = z.object({ clientId: publicClientId, outcome: z.literal(method === 'PATCH' ? 'updated' : 'deleted') }).safeParse(data);
+        if (!response.success) throw resultUnknown('The issuer returned an unexpected change result.');
+        return response.data;
+      }
+      const schema = operation === 'list' ? z.object({ applications: z.array(agentApplication) }) : z.object({ application: agentApplication });
+      const response = schema.safeParse(data);
+      if (!response.success) throw protocolError();
+      return response.data;
+    }
     catch (error) {
       if (!hasReason(error, 'outcome_unknown') || !mutation) throw error;
       if (verify) {
         try {
-          const result = record((await authenticated(path, scope, 'GET')).body.application);
+          const result = agentApplication.parse((await authenticated(path, scope, 'GET')).body.application);
           const expected = body as { name?: string; redirectUris?: string[] } | undefined;
           if (method === 'PATCH' && result.name === expected?.name?.trim() && JSON.stringify(result.redirectUris) === JSON.stringify(expected?.redirectUris))
             return { clientId: result.clientId, outcome: 'updated', reconciled: true };

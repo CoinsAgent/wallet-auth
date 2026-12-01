@@ -1,4 +1,5 @@
-import { CliError, enforceInstalledAgentStorage } from './auth';
+import { dirname } from 'node:path';
+import { CliError, enforceInstalledAgentStorage, safeDirectory } from './auth';
 import { verifyAgentProvider } from './agent-discovery';
 import { agentIdentityStore } from './identity';
 import { parseOptions, reportError, runAgentOperation } from './agent-command';
@@ -21,7 +22,9 @@ export async function runAgentCommand(args: string[]) {
 
 export async function checkAgentRuntime(origin?: string) {
   enforceInstalledAgentStorage();
-  const unlock = await agentIdentityStore().lock();
+  const store = agentIdentityStore();
+  safeDirectory(dirname(store.directory));
+  const unlock = await store.lock();
   try {
     const target = origin || process.env.AGENT_AUTH_ORIGIN;
     return target ? { issuer: await verifyAgentProvider(target) } : {};

@@ -49,3 +49,5 @@ Only these two code repositories form the delivery diff. Generated tarballs, can
 Public repository creation was performed by the human. Changes are local while the finished result is under development. Confirm any required environment, registry/admin or hosted test permissions through the existing human approval workflow. No public publication is authorized by story approval.
 
 Path refinement: `cli/agent-command.ts` owns the shared flag parser and existing autonomous command dispatch. Both entries use it. This excludes the browser/QR device entry and its dependencies from the package.
+
+Path refinement: `cli/applications.ts` reuses the existing public application projection schema with the agent transport so credentials in unexpected response fields are discarded before output.

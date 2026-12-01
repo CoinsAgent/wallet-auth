@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { toNodeHandler } from 'better-auth/node';
@@ -14,9 +14,11 @@ const execute = promisify(execFile);
 type WalletGate = Awaited<ReturnType<typeof createTestWalletGate>>;
 let root: string;
 let agent: string;
+const installedExecutable = process.env.AGENT_AUTH_TEST_EXECUTABLE;
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'walletgate-distribution-'));
+  if (installedExecutable) return;
   const bundle = join(root, 'package', 'vendor', 'agent-cli.mjs');
   await build({
     entryPoints: ['cli/agent-distribution.ts'], outfile: bundle,
@@ -35,7 +37,8 @@ async function cli(state: string, ...args: string[]) {
   let output: string;
   const options = { cwd: root, env: { ...process.env, AGENT_AUTH_ORIGIN: '', XDG_STATE_HOME: state } };
   try {
-    output = (await execute(process.execPath, ['--input-type=module', '-e', agent, '--', ...args], options)).stdout;
+    output = (await (installedExecutable ? execute(installedExecutable, args, options) :
+      execute(process.execPath, ['--input-type=module', '-e', agent, '--', ...args], options))).stdout;
   } catch (error) {
     const result = error as { code: number; stderr: string };
     status = result.code;
@@ -46,17 +49,16 @@ async function cli(state: string, ...args: string[]) {
 }
 
 async function withGate(enabled: boolean,
-  test: (origin: string, setDiscovery: (intercept: (response: Response) => Promise<Response>) => void) => Promise<void>) {
+  test: (origin: string, setResponse: (intercept: (request: Request, response: Response) => Promise<Response>) => void) => Promise<void>) {
   let gate: WalletGate | undefined;
-  let intercept: ((response: Response) => Promise<Response>) | undefined;
+  let intercept: ((request: Request, response: Response) => Promise<Response>) | undefined;
   const server: Server = createServer(toNodeHandler(async request => {
     const response = await gate!.handle(request);
     if (intercept && new URL(request.url).pathname.endsWith('/.well-known/openid-configuration')) {
       expect(request.headers.has('authorization')).toBe(false);
       expect(request.headers.has('cookie')).toBe(false);
-      return intercept(response);
     }
-    return response;
+    return intercept ? intercept(request, response) : response;
   }));
   try {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -65,7 +67,7 @@ async function withGate(enabled: boolean,
     const origin = 'http://127.0.0.1:' + address.port;
     gate = await createTestWalletGate({
       origin, databasePath: ':memory:', secret: 'test-fixture-walletgate-bundle-0123456789012345',
-      ...(enabled ? { agent: {} } : {}),
+      ...(enabled ? { agent: { allowDelete: false } } : {}),
     });
     await test(origin, value => { intercept = value; });
   } finally {
@@ -75,7 +77,7 @@ async function withGate(enabled: boolean,
 }
 
 it('runs the bundled commands on the actual WalletGate public API and reuses the existing runtime', async () => {
-  await withGate(true, async origin => {
+  await withGate(true, async (origin, setResponse) => {
     const state = join(root, 'client-state');
     const existing = await execute(process.execPath, ['--import', 'tsx', 'cli/index.ts', 'init', '--agent', '--origin', origin],
       { env: { ...process.env, XDG_STATE_HOME: state } });
@@ -88,6 +90,15 @@ it('runs the bundled commands on the actual WalletGate public API and reuses the
     const client = await cli(state, 'create', ...registration);
     expect(client).toMatchObject({ status: 0, result: { application: { name: 'Bundle test' } } });
     expect((await stat(client.result.secret_file)).mode & 0o777).toBe(0o600);
+    setResponse(async (request, response) => {
+      if (request.method !== 'GET' || !new URL(request.url).pathname.startsWith('/api/applications')) return response;
+      const data = await response.json();
+      return Response.json({
+        ...data,
+        access_token: 'synthetic-extra-credential',
+        applications: data.applications.map((app: object) => ({ ...app, client_secret: 'synthetic-extra-secret' })),
+      });
+    });
     expect(await cli(state, 'list')).toMatchObject({
       status: 0, result: { applications: [{ clientId: client.result.application.clientId }] },
     });
@@ -110,7 +121,7 @@ it('rejects unsupported or substituted discovery before creating an identity', a
       { token_endpoint: 'https://other.example/token' },
       { grant_types_supported: [] },
     ]) {
-      setDiscovery(async response => Response.json({ ...await response.json(), ...change }));
+      setDiscovery(async (_request, response) => Response.json({ ...await response.json(), ...change }));
       expect((await cli(state, 'init', '--origin', origin)).status).toBe(3);
     }
     setDiscovery(async () => Response.redirect('https://other.example/discovery'));
@@ -124,7 +135,8 @@ it('protects installed package and project paths before creating state', async (
   const project = join(root, 'project');
   await mkdir(project);
   await writeFile(join(project, '.git'), 'fixture');
-  for (const path of [join(root, 'package', 'vendor', 'state'), join(project, 'state'), join(root, '.agents', 'skills', 'state')]) {
+  const installed = installedExecutable ? dirname(dirname(await realpath(installedExecutable))) : join(root, 'package', 'vendor');
+  for (const path of [join(installed, 'state'), join(project, 'state'), join(root, '.agents', 'skills', 'state')]) {
     expect((await cli(path, 'identity')).status).not.toBe(0);
     await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' });
   }

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { CliError,refresh,storage,writePrivate } from './auth';
 import { machineProfile, machineIat } from './machine';
-import { AgentError, type AgentExecution } from './agent-auth';
+import { AgentError, agentApplication, type AgentExecution } from './agent-auth';
 import { z } from 'zod';
 
 function registrationInput(flags:Map<string,string[]>, agent:boolean) {
@@ -14,9 +14,6 @@ function registrationInput(flags:Map<string,string[]>, agent:boolean) {
   if(agent && !z.uuid().safeParse(supplied).success)throw new CliError('Agent registration requires a stable --request-id UUID.',2);
   return {name,redirectUris,requestId:(agent ? supplied?.toLowerCase() : supplied)??randomUUID(),...(machine?{machine}:{})};
 }
-const agentApplication = z.object({clientId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),name:z.string(),
-  redirectUris:z.array(z.string()),createdAt:z.string(),profile:z.string()});
-
 export async function command(store:ReturnType<typeof storage>|undefined,operation:string,flags:Map<string,string[]>,args:string[],agent?:AgentExecution){
   let credential=store?.read();
   if(store){

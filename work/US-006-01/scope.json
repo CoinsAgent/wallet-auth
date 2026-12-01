@@ -77,6 +77,10 @@
     {
       "path": "cli/agent-command.ts",
       "kind": "file"
+    },
+    {
+      "path": "cli/applications.ts",
+      "kind": "file"
     }
   ]
 }
