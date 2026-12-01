@@ -79,6 +79,8 @@ async function withGate(enabled: boolean,
 it('runs the bundled commands on the actual WalletGate public API and reuses the existing runtime', async () => {
   await withGate(true, async (origin, setResponse) => {
     const state = join(root, 'client-state');
+    // Codex mounts an empty protected .git directory in a writable state root.
+    await mkdir(join(state, '.git'), { recursive: true, mode: 0o700 });
     const existing = await execute(process.execPath, ['--import', 'tsx', 'cli/index.ts', 'init', '--agent', '--origin', origin],
       { env: { ...process.env, XDG_STATE_HOME: state } });
     const identity = JSON.parse(existing.stdout);

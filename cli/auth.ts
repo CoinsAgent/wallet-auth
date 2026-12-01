@@ -18,7 +18,12 @@ function assertOutsideInstallations(path: string) {
   const installationDirectories = new Set(['node_modules', '.agents', '.claude', '.openclaw', '.codex', '.git']);
   for (let directory = path; directory !== dirname(directory); directory = dirname(directory)) {
     const name = relative(dirname(directory), directory);
-    if (installationDirectories.has(name) || lstatSync(join(directory, '.git'), { throwIfNoEntry: false }) ||
+    const gitPath = join(directory, '.git');
+    const git = lstatSync(gitPath, { throwIfNoEntry: false });
+    // Some agent sandboxes protect an empty .git mount in every writable root.
+    const project = git?.isSymbolicLink() || (git?.isFile() && git.size > 0) ||
+      (git?.isDirectory() && lstatSync(join(gitPath, 'HEAD'), { throwIfNoEntry: false }));
+    if (installationDirectories.has(name) || project ||
         lstatSync(join(directory, 'package.json'), { throwIfNoEntry: false })) {
       throw new CliError('Store protected agent state outside projects, installed packages and skills.', 2);
     }
