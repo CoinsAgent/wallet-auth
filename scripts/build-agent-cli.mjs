@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const out = resolve(process.argv[2] ?? resolve(root, 'dist/agent-cli'));
 const skill = '.agents/skills/agent-auth';
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-const inputs = ['cli', skill, 'package.json', 'package-lock.json', 'scripts/build-agent-cli.mjs'];
+const inputs = ['cli', 'docs/AGENT_CLI_LICENSE.md', skill, 'package.json', 'package-lock.json', 'scripts/build-agent-cli.mjs'];
 if (git('status', '--porcelain', '--untracked-files=all', '--', ...inputs)) {
   throw new Error('Commit the CLI build inputs before creating an artifact.');
 }
@@ -66,7 +66,7 @@ for (const path of [...pkgNames].sort()) {
 }
 
 await writeFile(resolve(out, 'third-party.txt'), licenses.join('\n\n'));
-await cp(resolve(root, 'cli/LICENSE'), resolve(out, 'LICENSE'));
+await cp(resolve(root, 'docs/AGENT_CLI_LICENSE.md'), resolve(out, 'LICENSE'));
 for (const file of ['SKILL.md', 'references/workflow.md']) {
   const destination = resolve(out, 'skill', file);
   await mkdir(dirname(destination), { recursive: true });

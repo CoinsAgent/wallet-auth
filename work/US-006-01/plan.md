@@ -51,3 +51,5 @@ Public repository creation was performed by the human. Changes are local while t
 Path refinement: `cli/agent-command.ts` owns the shared flag parser and existing autonomous command dispatch. Both entries use it. This excludes the browser/QR device entry and its dependencies from the package.
 
 Path refinement: `cli/applications.ts` reuses the existing public application projection schema with the agent transport so credentials in unexpected response fields are discarded before output.
+
+Path refinement: the MIT notice for the CLI artifact belongs at `docs/AGENT_CLI_LICENSE.md`. The executable ownership checker rejects a non-source file under `cli/`. The complete branch diff removes the intermediate placement.
