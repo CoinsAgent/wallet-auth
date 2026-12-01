@@ -24,6 +24,10 @@ Status: PARTIAL
 - [Protected rehearsal run 46627281881](https://github.com/CoinsAgent/agent-auth/actions/runs/46627281881) completed successfully on attempt 1 at the approved source. GitHub recorded `approved` by designated reviewer `CoinsAgent` (user ID `287687015`) for `release` (environment ID `29123355682`). The [rehearsal job log](https://github.com/CoinsAgent/agent-auth/actions/runs/46627281881/job/142572321844) records download from preparation run `46621842483`, verification against hosted manifest SHA-256 `5490df599e4c7d762655acf8939c85ef757265dd46ac8bf0a8b458fd35a6c5f9`, and successful verification of the exact approved artifacts. The publish job was skipped. Authenticated GitHub API reads confirmed zero releases and zero tags after completion.
 - An authenticated read of `CoinsAgent/agent-auth` immutable-release settings returned `enabled: false` and `enforced_by_owner: false`. The documented immutable release setting and separate authorization are required before the first public release.
 
+## Public release authorization
+
+- On 2026-12-01 (Asia/Shanghai), the user explicitly authorized enabling immutable releases on `CoinsAgent/agent-auth` and publishing Agent Auth `v0.1.0` from `3f78377` through the protected release workflow. The authenticated preflight confirmed `CoinsAgent`, the approved `main` SHA, an absent version tag, an empty release inventory, and the designated `release` protection rules.
+
 | Local command or probe | Observed result |
 |---|---|
 | WalletGate baseline `STRUCTURE_SCOPE_BASE=origin/main STRUCTURE_SCOPE_HEAD=7f6da2d STRUCTURE_SCOPE_FILE=work/US-006-01/scope.json bash scripts/verify.sh` | Exit 0. Passed 43 harness, 41 structure, 379 app and 91 browser tests, scope, lint, typecheck and build. Log at `/tmp/us00601-github-baseline.log`. |
@@ -59,7 +63,7 @@ The GitHub-only model uses npm as an installer and an anonymous source of the pi
 
 - Fresh review covered the full WalletGate and Agent Auth diffs, declared paths, package allowlist, pinned installer and actions, inherited WalletGate dependency pins, approval history, and release artifact and tag handling. Both review branches passed `git diff --check`. The cold-cache fixture now disables npm's own update check and accepts repeated reads of the exact asset URL. Setup reports when the CLI installation succeeded and skill placement needs recovery. Release draft tests check mismatched tags before mutation and require confirmation of immutable publication.
 - Local source, install, package, runtime, regression and approval-model checks ran successfully. Live preparation, artifact attestations, public GitHub skill installation, reviewer wait, cancellation, rejection and approved rehearsal are verified. Installation from the exact public GitHub asset remains pending. Actual publication is a separate human decision.
-- Story status remains `BLOCKED` at the public-release verification boundary. The result has not reached `QA_PASSED` or `ACCEPTED`.
+- Story status is `IN_PROGRESS` for the separately authorized public-release workflow and installation verification.
 
 ## Historical registry-model evidence
 
