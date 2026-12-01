@@ -29,6 +29,14 @@ export function approvedMachineRegistration(db:Database.Database,iatHash:string,
   if(!row||row.grantId!==grantId||row.status!=='approved'||row.clientId||row.expiresAt<=Date.now()||JSON.stringify(input)!==row.input)throw new ApplicationError(400,'Registration does not match its owner-approved metadata.');
   return {id:row.id,operations:operations.parse(JSON.parse(row.approved??'[]'))};
 }
+export function recordAgentMachineApproval(db: Database.Database, grant: ManagementGrant, tokenHash: string,
+    input: RegistrationInput, expiresAt: number) {
+  if (!input.machine) return;
+  db.prepare(`INSERT INTO machineRegistration (id,owner,grantId,input,approved,status,expiresAt,createdAt,iatHash)
+    VALUES (?,?,?,?,?,'approved',?,?,?)`)
+    .run(randomUUID(), grant.owner, grant.id, JSON.stringify(input), JSON.stringify(input.machine.operations),
+      expiresAt, Date.now(), tokenHash);
+}
 export function completeMachineRegistration(db:Database.Database,approval:ReturnType<typeof approvedMachineRegistration>,clientId:string){
   const scopes=approval.operations.map(op=>'clients:'+op),now=new Date().toISOString();
   // Privileged server-only assignment, inside registration's savepoint. No

@@ -434,3 +434,26 @@ Device verification: `npm run test -- tests/app/device.test.ts tests/app/device-
 # Application self-management
 
 For owner-approved Client Credentials and self-only client management, see [the US-005 walkthrough](US-005-WALKTHROUGH.md). Use separate local/test storage; existing deployed databases are not migrated or reset by development setup.
+
+## Autonomous agent identity
+
+Enable this profile only on an explicitly configured development or test deployment. Use a new database file with `WALLETGATE_AGENT_ENABLED=true` and `WALLETGATE_AGENT_ENV=development` (or `test`) during explicit initialization and server startup. For example, set those variables in the local configuration and run:
+
+```sh
+node --env-file=.env --import tsx scripts/init-database.ts --database /absolute/path/to/new-agent.sqlite
+npm run build
+npm run start
+```
+
+Use the new absolute path for `DATABASE_PATH` and a trusted HTTPS or loopback origin. Leave `WALLETGATE_AGENT_ALLOW_DELETE` off unless this deployment needs autonomous deletion. This initialization provisions the agent's dedicated OAuth client and resource. An existing database lacking that provisioning requires a new compatible database. Startup performs no migrations.
+
+A Linux agent runtime uses `flock` from util-linux to serialize commands that share protected state. Its identity marker and protected files live under `$XDG_STATE_HOME/walletgate` (or `~/.local/state/walletgate`). Use one isolated runtime state home per independent agent and keep it fixed across restarts. Initialize once with `npm run --silent cli -- init --agent --origin ORIGIN`. The CLI protects the identity key and session credentials locally. The agent's human-facing identifier has the form `address@identity-domain`; OIDC subjects retain their canonical address format. See the [agent-auth command reference](../.agents/skills/agent-auth/references/workflow.md).
+
+An operator with local access to the enabled test database can suspend or restore an identity:
+
+```sh
+node --env-file=.env --import tsx scripts/agent-management.ts suspend --wallet 0xYOUR_WALLET_ADDRESS
+node --env-file=.env --import tsx scripts/agent-management.ts restore --wallet 0xYOUR_WALLET_ADDRESS
+```
+
+Suspension cuts off the wallet's autonomous sessions and registration attempts. After restoration, the agent signs in again. Existing apps retain their independent machine authorization. Ordinary agent logout closes only the current session.

@@ -1,10 +1,11 @@
 import { DEVICE_CODE_GRANT_TYPE } from '@better-auth/oauth-provider';
 import { createHash, randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { AGENT_GRANT } from './agent';
 
 type Identity = { id: string; address: string; createdAt: number };
 type Pending = { query: string; owner: string; createdAt: number; initialSession?: string; fresh: boolean; reviewedSession?: string; signedQuery?: string };
-type Dependencies = { origin: string; db: Database.Database; native: (request: Request) => Promise<Response>; identity: (headers: Headers) => Promise<Identity | null> };
+type Dependencies = { origin: string; db: Database.Database; native: (request: Request) => Promise<Response>; identity: (headers: Headers) => Promise<Identity | null>; agent?: boolean };
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 const json = (body: unknown, status = 200, extra?: HeadersInit) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
 async function destination(response: Response): Promise<string | undefined> {
@@ -111,7 +112,7 @@ export function createProtocol(deps: Dependencies) {
       const metadata = await response.json();
       const fields = ['issuer', 'authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri', 'revocation_endpoint', 'response_types_supported', 'response_modes_supported', 'grant_types_supported', 'subject_types_supported', 'id_token_signing_alg_values_supported', 'scopes_supported', 'claims_supported', 'code_challenge_methods_supported'];
       const selected = Object.fromEntries(fields.filter(key => metadata[key] !== undefined).map(key => [key, metadata[key]]));
-      return json({ ...selected, device_authorization_endpoint: origin+'/api/auth/device/code', grant_types_supported:[...new Set([...(metadata.grant_types_supported??[]),DEVICE_CODE_GRANT_TYPE])], token_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post','private_key_jwt','none'], revocation_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post','private_key_jwt','none'], claims_parameter_supported: false, request_parameter_supported: false, request_uri_parameter_supported: false });
+      return json({ ...selected, device_authorization_endpoint: origin+'/api/auth/device/code', grant_types_supported:[...new Set([...(metadata.grant_types_supported??[]),DEVICE_CODE_GRANT_TYPE,...(deps.agent ? [AGENT_GRANT] : [])])], token_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post','private_key_jwt','none'], revocation_endpoint_auth_methods_supported: ['client_secret_basic','client_secret_post','private_key_jwt','none'], claims_parameter_supported: false, request_parameter_supported: false, request_uri_parameter_supported: false });
     }
     if (postPaths.includes(url.pathname) && request.method === 'POST') {
       if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return json({ error: 'invalid_request' }, 400);

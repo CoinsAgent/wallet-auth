@@ -23,6 +23,10 @@ export function grantActive(grant: ManagementGrant | undefined, activated = true
   return !!grant && (!activated || !!grant.activated) && !grant.revoked && Date.now() < grant.expiresAt && Date.now() < grant.lastActivity + MANAGEMENT_IDLE;
 }
 export function getGrant(db: Database.Database, id: string) { return db.prepare('SELECT * FROM managementGrant WHERE id = ?').get(id) as ManagementGrant | undefined; }
+export function getDelegatedGrant(db: Database.Database, id: string) {
+  const grant = getGrant(db, id);
+  return grant?.codeId && grant.activated ? grant : undefined;
+}
 export function revokeManagement(db: Database.Database, id: string) {
   const grant = getGrant(db, id);
   if (!grant) return;
@@ -150,7 +154,7 @@ export function createManagement(deps: { db: Database.Database; origin: string; 
       if (hashManagement(binding) !== pending.binding) return json({ error: 'Authorization belongs to another browser.' }, 403);
       const identity = await deps.identity(request.headers);
       if (!identity) return json({ needsLogin: true });
-      const replacement = pending.replacement ? getGrant(db, pending.replacement) : undefined;
+      const replacement = pending.replacement ? getDelegatedGrant(db, pending.replacement) : undefined;
       if (pending.replacement && (!replacement || replacement.owner !== identity.address)) return json({ error: 'Authorization wallet does not match.' }, 403);
       if (pending.owner && pending.owner !== identity.address) return json({ error: 'Wallet changed. Start login again.' }, 409);
       const query = new URLSearchParams(pending.query);
@@ -179,13 +183,13 @@ export function createManagement(deps: { db: Database.Database; origin: string; 
       const identity = await deps.identity(request.headers);
       if (!identity) return json({ error:'Sign in with your wallet.' },401);
       if (request.method === 'GET' && url.pathname.endsWith('/authorizations')) {
-        const rows = db.prepare('SELECT * FROM managementGrant WHERE owner = ? AND activated = 1 ORDER BY createdAt DESC,id').all(identity.address) as ManagementGrant[];
+        const rows = db.prepare('SELECT * FROM managementGrant WHERE owner = ? AND activated = 1 AND codeId IS NOT NULL ORDER BY createdAt DESC,id').all(identity.address) as ManagementGrant[];
         return json({ authorizations:rows.map(row=>({ id:row.id,label:row.label,permissions:JSON.parse(row.permissions),registration:!!row.registration,createdAt:row.createdAt,lastActivity:row.lastActivity,expiresAt:Math.min(row.expiresAt,row.lastActivity+MANAGEMENT_IDLE),active:grantActive(row) })) });
       }
       if (request.method === 'POST' && !url.pathname.endsWith('/authorizations')) {
         if (request.headers.get('origin') !== origin || !request.headers.get('content-type')?.startsWith('application/json')) return json({ error:'Use same-origin JSON.' },403);
         const id = url.pathname.split('/').pop()!;
-        const grant = getGrant(db,id);
+        const grant = getDelegatedGrant(db,id);
         if (!grant || grant.owner !== identity.address) return json({ error:'Not found or not authorized.' },404);
         revokeManagement(db,id); return json({ revoked:true });
       }
