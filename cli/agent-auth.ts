@@ -5,13 +5,21 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createSiweMessage, parseSiweMessage } from 'viem/siwe';
 import { z } from 'zod';
 import { CliError, readPrivate, writePrivate } from './auth';
+import { agentTokenPath, walletSessionGrant } from './agent-discovery';
 import { type AgentIdentity, agentIdentityStore, publicAgentIdentity } from './identity';
 
 const resource = 'urn:walletgate:agent-management';
-const grantType = 'urn:walletgate:oauth:grant-type:wallet-session';
 const statement = 'Authorize autonomous application management for this WalletGate identity.';
 const scopes = ['clients:register', 'clients:read', 'clients:update', 'clients:delete'] as const;
 const scopeType = z.enum(scopes);
+const publicClientId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+export const agentApplication = z.object({
+  clientId: publicClientId,
+  name: z.string(),
+  redirectUris: z.array(z.string()),
+  createdAt: z.string(),
+  profile: z.string(),
+});
 type Scope = typeof scopes[number];
 type Outcome = 'recoverable' | 'terminal' | 'indeterminate';
 type Json = Record<string, unknown>;
@@ -175,9 +183,9 @@ export function agentExecution(operation: string, explicitScopes: string[] = [])
     const current = credential!.tokens[scope];
     if (!fresh && current && current.expiresAt * 1000 > Date.now() && credential!.expiresAt > Date.now()) return current;
     async function issue() {
-      return request('/api/auth/oauth2/token', {
+      return request(agentTokenPath, {
         method: 'POST', headers: headlessHeaders(credential!.cookie, 'application/x-www-form-urlencoded'),
-        body: new URLSearchParams({ grant_type: grantType, resource, client_id: 'walletgate-agent', scope }),
+        body: new URLSearchParams({ grant_type: walletSessionGrant, resource, client_id: 'walletgate-agent', scope }),
       }, true, deadline);
     }
     let issued;
@@ -219,12 +227,23 @@ export function agentExecution(operation: string, explicitScopes: string[] = [])
     const mutation = method === 'PATCH' || method === 'DELETE';
     const verify = mutation && explicitScopes.includes('clients:read');
     if (verify) await authenticated(path, scope, 'GET');
-    try { return (await authenticated(path, scope, method, body, extra, !mutation)).body; }
+    try {
+      const data = (await authenticated(path, scope, method, body, extra, !mutation)).body;
+      if (mutation) {
+        const response = z.object({ clientId: publicClientId, outcome: z.literal(method === 'PATCH' ? 'updated' : 'deleted') }).safeParse(data);
+        if (!response.success) throw resultUnknown('The issuer returned an unexpected change result.');
+        return response.data;
+      }
+      const schema = operation === 'list' ? z.object({ applications: z.array(agentApplication) }) : z.object({ application: agentApplication });
+      const response = schema.safeParse(data);
+      if (!response.success) throw protocolError();
+      return response.data;
+    }
     catch (error) {
       if (!hasReason(error, 'outcome_unknown') || !mutation) throw error;
       if (verify) {
         try {
-          const result = record((await authenticated(path, scope, 'GET')).body.application);
+          const result = agentApplication.parse((await authenticated(path, scope, 'GET')).body.application);
           const expected = body as { name?: string; redirectUris?: string[] } | undefined;
           if (method === 'PATCH' && result.name === expected?.name?.trim() && JSON.stringify(result.redirectUris) === JSON.stringify(expected?.redirectUris))
             return { clientId: result.clientId, outcome: 'updated', reconciled: true };
